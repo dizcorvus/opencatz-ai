@@ -6,7 +6,7 @@ import { Client, GatewayIntentBits, REST, Routes, ChannelType } from 'discord.js
 import { buildCallEmbed } from './discord/embeds/call-embed.js';
 import type { CallCardPayload as CallSignalPayload } from './agents/shared/agent-contract.js';
 import { OpenCatzHub } from './orchestrator/hub.js';
-import { dispatchDomain } from './orchestrator/dispatch.js';
+import { domainForChannel, executionChainName } from './orchestrator/agent-registry.js';
 import { SwarmConsensusEngine } from './orchestrator/swarm-consensus.js';
 import { StrategyEngine } from './orchestrator/strategy-engine.js';
 import { PositionManager } from './position/position-manager.js';
@@ -17,30 +17,12 @@ import { handleControlRoomMessage } from './discord/handlers/message-handler.js'
 import { globalHealthWatcher } from './services/health-watcher.js';
 import { globalMarketRegimeFilter } from './services/market-regime.js';
 import { bootstrapDiscordChannels } from './discord/setup/channel-bootstrap.js';
-import { SkillLoader } from './services/skill-loader.js';
-import { MeteoraDLMMAdapter } from './adapters/meteora-dlmm-adapter.js';
-import { OpenSeaAdapter } from './adapters/opensea-adapter.js';
+import { operatorSkills } from './services/skill-loader.js';
 import { SolanaTradeAdapter } from './adapters/solana-adapter.js';
 import { EVMTradeAdapter } from './adapters/evm-adapter.js';
 import { GMGNAdapter } from './adapters/gmgn-adapter.js';
-import { SolanaScreeningAgent } from './agents/meme-solana/solana-screening-agent.js';
-import { RobinhoodScreeningAgent } from './agents/meme-robinhood/robinhood-screening-agent.js';
-import { BaseScreeningAgent } from './agents/meme-base/base-screening-agent.js';
-import { EthScreeningAgent } from './agents/meme-eth/eth-screening-agent.js';
-import { InkScreeningAgent } from './agents/meme-ink/ink-screening-agent.js';
-import { LPSolanaAgent } from './agents/lp-solana/lp-solana-agent.js';
-import { LPRobinhoodAgent } from './agents/lp-robinhood/lp-robinhood-agent.js';
-import { NFTEthAgent } from './agents/nft-eth/nft-eth-agent.js';
-import { NFTBaseAgent } from './agents/nft-base/nft-base-agent.js';
-import { NFTInkAgent } from './agents/nft-ink/nft-ink-agent.js';
-import { NFTRobinhoodAgent } from './agents/nft-robinhood/nft-robinhood-agent.js';
-import { NFTHyperEVMAgent } from './agents/nft-hyperevm/nft-hyperevm-agent.js';
-import { PolymarketAdapter } from './adapters/polymarket-adapter.js';
-import { HyperliquidAdapter } from './adapters/hyperliquid-adapter.js';
-import { CexRadarAdapter } from './adapters/cex-radar-adapter.js';
-import { PolymarketAgent } from './agents/prediction/polymarket-agent.js';
-import { PerpsScreeningAgent } from './agents/perps/perps-screening-agent.js';
-import { CTAlphaAgent } from './agents/ct-alpha/ct-alpha-agent.js';
+import { createScoutRoster } from './app/create-scouts.js';
+import { dispatchScoutRoster } from './runtime/dispatch-scouts.js';
 import { priceAlertService, tradeJournalService, walletService, priceFeedService } from './discord/handlers/interaction-handler.js';
 import { TelegramService } from './telegram/telegram-service.js';
 import { StateStore } from './services/state-store.js';
@@ -54,8 +36,6 @@ installHttpGateway();
 
 const telegramService = new TelegramService();
 const apiKeyGuard = new ApiKeyGuardService();
-const ctAlphaAgent = new CTAlphaAgent(undefined, { emitCalls: true });
-const perpsScreeningAgent = new PerpsScreeningAgent(new HyperliquidAdapter(), undefined, new CexRadarAdapter());
 
 console.log('----------------------------------------------------');
 console.log('🐾 OPENCATZ MULTI-AGENT CRYPTO SYSTEM INITIALIZING...');
@@ -149,48 +129,12 @@ import { bootstrapCustomStrategies } from './orchestrator/strategy-bootstrap.js'
 const aiService = new AIService();
 await bootstrapCustomStrategies({ aiService });
 
-const skillLoader = new SkillLoader();
-const meteoraAdapter = new MeteoraDLMMAdapter();
-const openseaAdapter = new OpenSeaAdapter();
-const polymarketAdapter = new PolymarketAdapter();
 const solanaTradeAdapter = new SolanaTradeAdapter();
 const evmTradeAdapter = new EVMTradeAdapter();
-// Apply persisted per-domain screening overrides (set via chat `set_screening_config`)
-const savedScreeningConfigs = stateStore.getScreeningConfigs();
-const solanaScreeningAgent = new SolanaScreeningAgent(savedScreeningConfigs['meme-solana'] as any);
-const robinhoodScreeningAgent = new RobinhoodScreeningAgent(savedScreeningConfigs['meme-robinhood'] as any);
-const baseScreeningAgent = new BaseScreeningAgent(savedScreeningConfigs['meme-base'] as any);
-const ethScreeningAgent = new EthScreeningAgent(savedScreeningConfigs['meme-eth'] as any);
-const inkScreeningAgent = new InkScreeningAgent(savedScreeningConfigs['meme-ink'] as any);
-const lpSolanaAgent = new LPSolanaAgent(meteoraAdapter);
-const lpRobinhoodAgent = new LPRobinhoodAgent();
-const nftEthAgent = new NFTEthAgent(openseaAdapter);
-const nftBaseAgent = new NFTBaseAgent(openseaAdapter);
-const nftInkAgent = new NFTInkAgent(openseaAdapter);
-const nftRobinhoodAgent = new NFTRobinhoodAgent(openseaAdapter);
-const nftHyperEVMAgent = new NFTHyperEVMAgent(openseaAdapter);
-const polymarketAgent = new PolymarketAgent(polymarketAdapter, { emitCalls: true });
-
-// Wire shared adapters + singleton agent instances into the Hub so on-demand
-// passes (Discord/TUI) use the SAME instances as the 5-min loop.
-hub.attachAdapters({ meteoraAdapter });
-hub.attachAgentFactories({
-  'meme-solana': () => solanaScreeningAgent,
-  'meme-robinhood': () => robinhoodScreeningAgent,
-  'meme-base': () => baseScreeningAgent,
-  'meme-eth': () => ethScreeningAgent,
-  'meme-ink': () => inkScreeningAgent,
-  'lp-solana': () => lpSolanaAgent,
-  'lp-robinhood': () => lpRobinhoodAgent,
-  'nft-eth': () => nftEthAgent,
-  'nft-base': () => nftBaseAgent,
-  'nft-ink': () => nftInkAgent,
-  'nft-robinhood': () => nftRobinhoodAgent,
-  'nft-hyperevm': () => nftHyperEVMAgent,
-  prediction: () => polymarketAgent,
-  perps: () => perpsScreeningAgent,
-  'ct-alpha': () => ctAlphaAgent,
-});
+// One roster: the 5-minute loop and on-demand passes share these scout instances.
+const scoutRoster = createScoutRoster(stateStore.getScreeningConfigs());
+hub.attachAdapters({ meteoraAdapter: scoutRoster.meteoraAdapter });
+hub.attachAgentFactories(scoutRoster.factories);
 
 // Attach StateStore to all persistent services
 hub.attachStateStore(stateStore);
@@ -198,7 +142,7 @@ priceAlertService.attachStateStore(stateStore);
 tradeJournalService.attachStateStore(stateStore);
 walletService.attachStateStore(stateStore);
 
-const loadedSkills = skillLoader.loadAllSkills();
+const loadedSkills = operatorSkills();
 
 console.log(`[SKILL SYSTEM] Active skills loaded: ${loadedSkills.length} (${loadedSkills.map(s => s.name).join(', ')})`);
 console.log(`[SECURITY SERVICES] RugCheck API (Solana) & GoPlus Security (EVM - Base/ETH/Robinhood) Initialized.`);
@@ -246,14 +190,14 @@ if (discordToken && clientId) {
           : client.channels.cache.find((c: any) => c.name === 'opencatz-control-room');
         if (channel && 'send' in channel) {
           await channel.send(
-            `${report.ok ? '✅' : '❌'} **OpenCatz Self-Update ${report.ok ? 'Complete' : 'GAGAL'}**\n\n` +
+            `${report.ok ? '✅' : '❌'} **OpenCatz Self-Update ${report.ok ? 'Complete' : 'FAILED'}**\n\n` +
             `${stepLines}\n${restartLine}`
           );
-          console.log('[UPDATE REPORT] Laporan update dikirim ke control room.');
+          console.log('[UPDATE REPORT] Update report posted to the control room.');
         }
       }
     } catch (reportErr: any) {
-      console.warn(`[UPDATE REPORT] Gagal kirim laporan: ${reportErr.message}`);
+      console.warn(`[UPDATE REPORT] Could not post the update report: ${reportErr.message}`);
     }
 
     // Auto-Bootstrap Discord Category & Channels if bot is in a server
@@ -403,155 +347,17 @@ const screeningTimer = setInterval(() => {
 
     let dispatchedPayloads: Array<{ payload: CallSignalPayload; channelName: string; rawReason: string }> = [];
 
-    const solanaDispatched = await dispatchDomain({
-      domain: 'meme-solana',
-      channelName: 'call-meme-solana',
-      isActive: () => hub.isAgentActive('meme-solana'),
-      runPass: () => withScreeningTimeout(() => solanaScreeningAgent.runScreeningPass(), 'meme-solana'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('meme-solana'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
+    dispatchedPayloads = await dispatchScoutRoster({
+      scouts: scoutRoster.passes,
+      isActive: (domain) => hub.isAgentActive(domain),
+      checkKeys: (domain) => apiKeyGuard.checkDomainKeys(domain),
+      guard: (domain, run) => withScreeningTimeout(run, domain),
+      onHalt: (domain, msg) => notifyControlRoom(
+        discordClient,
+        `halt:${domain}`,
+        `⚠️ **${domain.toUpperCase()} cannot run**\n${msg}`
+      ),
     });
-    dispatchedPayloads.push(...solanaDispatched);
-
-    const robinhoodDispatched = await dispatchDomain({
-      domain: 'meme-robinhood',
-      channelName: 'call-meme-robinhood',
-      isActive: () => hub.isAgentActive('meme-robinhood'),
-      runPass: () => withScreeningTimeout(() => robinhoodScreeningAgent.runScreeningPass(), 'meme-robinhood'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('meme-robinhood'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...robinhoodDispatched);
-
-    const baseDispatched = await dispatchDomain({
-      domain: 'meme-base',
-      channelName: 'call-meme-base',
-      isActive: () => hub.isAgentActive('meme-base'),
-      runPass: () => withScreeningTimeout(() => baseScreeningAgent.runScreeningPass(), 'meme-base'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('meme-base'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...baseDispatched);
-
-    const ethDispatched = await dispatchDomain({
-      domain: 'meme-eth',
-      channelName: 'call-meme-eth',
-      isActive: () => hub.isAgentActive('meme-eth'),
-      runPass: () => withScreeningTimeout(() => ethScreeningAgent.runScreeningPass(), 'meme-eth'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('meme-eth'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...ethDispatched);
-
-    const inkDispatched = await dispatchDomain({
-      domain: 'meme-ink',
-      channelName: 'call-meme-ink',
-      isActive: () => hub.isAgentActive('meme-ink'),
-      runPass: () => withScreeningTimeout(() => inkScreeningAgent.runScreeningPass(), 'meme-ink'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('meme-ink'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...inkDispatched);
-
-    const nftEthDispatched = await dispatchDomain({
-      domain: 'nft-eth',
-      channelName: 'call-nft-eth',
-      isActive: () => hub.isAgentActive('nft-eth'),
-      runPass: () => withScreeningTimeout(() => nftEthAgent.runScreeningPass(), 'nft-eth'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('nft-eth'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...nftEthDispatched);
-
-    const nftBaseDispatched = await dispatchDomain({
-      domain: 'nft-base',
-      channelName: 'call-nft-base',
-      isActive: () => hub.isAgentActive('nft-base'),
-      runPass: () => withScreeningTimeout(() => nftBaseAgent.runScreeningPass(), 'nft-base'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('nft-base'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...nftBaseDispatched);
-
-    const nftInkDispatched = await dispatchDomain({
-      domain: 'nft-ink',
-      channelName: 'call-nft-ink',
-      isActive: () => hub.isAgentActive('nft-ink'),
-      runPass: () => withScreeningTimeout(() => nftInkAgent.runScreeningPass(), 'nft-ink'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('nft-ink'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...nftInkDispatched);
-
-    const nftRobinhoodDispatched = await dispatchDomain({
-      domain: 'nft-robinhood',
-      channelName: 'call-nft-robinhood',
-      isActive: () => hub.isAgentActive('nft-robinhood'),
-      runPass: () => withScreeningTimeout(() => nftRobinhoodAgent.runScreeningPass(), 'nft-robinhood'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('nft-robinhood'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...nftRobinhoodDispatched);
-
-    const nftHyperEVMDispatched = await dispatchDomain({
-      domain: 'nft-hyperevm',
-      channelName: 'call-nft-hyperevm',
-      isActive: () => hub.isAgentActive('nft-hyperevm'),
-      runPass: () => withScreeningTimeout(() => nftHyperEVMAgent.runScreeningPass(), 'nft-hyperevm'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('nft-hyperevm'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...nftHyperEVMDispatched);
-
-    const predictionDispatched = await dispatchDomain({
-      domain: 'prediction',
-      channelName: 'call-prediction-markets',
-      isActive: () => hub.isAgentActive('prediction'),
-      runPass: () => withScreeningTimeout(() => polymarketAgent.runScreeningPass(), 'prediction'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('prediction'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...predictionDispatched);
-
-    const perpsDispatched = await dispatchDomain({
-      domain: 'perps',
-      channelName: 'call-whale-tracking',
-      isActive: () => hub.isAgentActive('perps'),
-      runPass: () => withScreeningTimeout(() => perpsScreeningAgent.runScreeningPass(), 'perps'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('perps'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...perpsDispatched);
-
-    const ctAlphaDispatched = await dispatchDomain({
-      domain: 'ct-alpha',
-      channelName: 'call-ct-alpha',
-      isActive: () => hub.isAgentActive('ct-alpha'),
-      runPass: () => withScreeningTimeout(() => ctAlphaAgent.runScreeningPass(), 'ct-alpha'),
-      keyReady: () => apiKeyGuard.checkDomainKeys('ct-alpha'),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...ctAlphaDispatched);
-
-    const lpSolanaDispatched = await dispatchDomain({
-      domain: 'lp-solana',
-      channelName: 'call-lp-solana',
-      isActive: () => hub.isAgentActive('lp-solana'),
-      runPass: () => withScreeningTimeout(() => lpSolanaAgent.runScreeningPass(), 'lp-solana'),
-      keyReady: () => ({ ready: true, statusMessage: '' }),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...lpSolanaDispatched);
-
-    const lpRobinhoodDispatched = await dispatchDomain({
-      domain: 'lp-robinhood',
-      channelName: 'call-lp-robinhood',
-      isActive: () => hub.isAgentActive('lp-robinhood'),
-      runPass: () => withScreeningTimeout(() => lpRobinhoodAgent.runScreeningPass(), 'lp-robinhood'),
-      keyReady: () => ({ ready: true, statusMessage: '' }),
-      onHalt: (domain, msg) => notifyControlRoom(discordClient, `halt:${domain}`, `⚠️ **${domain.toUpperCase()} TIDAK BISA JALAN**\n${msg}`),
-    });
-    dispatchedPayloads.push(...lpRobinhoodDispatched);
 
     // Real Swarm Consensus gate (>= 80%): every signal must pass with real data
     dispatchedPayloads = dispatchedPayloads.filter((item) => gateSignal(item.payload));
@@ -581,15 +387,8 @@ const screeningTimer = setInterval(() => {
       // The bot is a screener/caller only: every execution is done by the
       // user. Flip AUTO_EXECUTE_ENABLED=true in .env to re-enable.
       const AUTO_EXECUTE_ENABLED = process.env.AUTO_EXECUTE_ENABLED === 'true';
-      const autoExecDomain: string | undefined =
-        item.channelName === 'call-meme-solana' ? 'meme-solana' :
-        item.channelName === 'call-meme-robinhood' ? 'meme-robinhood' :
-        item.channelName === 'call-meme-base' ? 'meme-base' :
-        item.channelName === 'call-meme-eth' ? 'meme-eth' :
-        item.channelName === 'call-meme-ink' ? 'meme-ink' :
-        item.channelName === 'call-whale-tracking' ? 'perps' :
-        item.channelName === 'call-prediction-markets' ? 'prediction' :
-        undefined;
+      const catalogDomain = domainForChannel(item.channelName);
+      const autoExecDomain = catalogDomain && catalogDomain.execution !== 'none' ? catalogDomain.id : undefined;
       if (autoExecDomain && AUTO_EXECUTE_ENABLED) {
         const autoExec = hub.isAutoExecuteEnabled(autoExecDomain);
         if (autoExec.enabled) {
@@ -609,19 +408,19 @@ const screeningTimer = setInterval(() => {
               await notifyControlRoom(discordClient, 'risk:killswitch', `🚨 **KILL-SWITCH ACTIVE** — auto-execute ${autoExecDomain} ${item.payload.symbol} blocked.`);
               break;
             }
-            if (autoExecDomain === 'meme-solana' && item.payload.contractAddress) {
+            if (catalogDomain?.execution === 'solana-spot' && item.payload.contractAddress) {
               const execRes = await solanaTradeAdapter.executeBuyToken({ outputMint: item.payload.contractAddress, amountSol: autoExec.maxTradeAmount || 0.1, slippageBps: 150 });
               console.log(`[AUTO-EXECUTE] meme-solana ${item.payload.symbol}: ${execRes.success ? (execRes.simulated ? 'SIMULATED ' : '') + 'ok' : 'FAILED'} ${execRes.error || ''} (out=${execRes.outputTokens}, impact=${execRes.priceImpactPercentage}%)`);
-            } else if ((autoExecDomain === 'meme-robinhood' || autoExecDomain === 'meme-base' || autoExecDomain === 'meme-eth' || autoExecDomain === 'meme-ink') && item.payload.contractAddress) {
-              const chainKey = autoExecDomain === 'meme-base' ? 'base' : autoExecDomain === 'meme-eth' ? 'eth' : autoExecDomain === 'meme-ink' ? 'ink' : 'robinhood';
-              const execRes = await evmTradeAdapter.executeBuyToken({ chain: chainKey as any, tokenAddress: item.payload.contractAddress, amountEth: autoExec.maxTradeAmount || 0.1, slippagePercentage: 1.5 });
+            } else if (catalogDomain?.execution === 'evm-spot' && catalogDomain.evmChain && item.payload.contractAddress) {
+              const chainKey = catalogDomain.evmChain;
+              const execRes = await evmTradeAdapter.executeBuyToken({ chain: chainKey, tokenAddress: item.payload.contractAddress, amountEth: autoExec.maxTradeAmount || 0.1, slippagePercentage: 1.5 });
               console.log(`[AUTO-EXECUTE] ${autoExecDomain} ${item.payload.symbol}: ${execRes.success ? (execRes.simulated ? 'SIMULATED ' : '') + 'ok' : 'FAILED'} ${execRes.error || ''} (out=${execRes.outputTokens})`);
-            } else if (autoExecDomain === 'perps' && isDryRun) {
+            } else if (catalogDomain?.execution === 'perps-sim' && isDryRun) {
               // Simulation-only: HyperliquidAdapter.placeOrder exists (DRY_RUN-capable) but
               // dispatch keeps a log-only simulation until live perps execution is enabled.
               const sim = parsePerpsSimulation(item.payload.title);
               console.log(`[AUTO-EXECUTE] perps ${item.payload.symbol}: SIMULATED ${sim.direction} ${autoExec.maxTradeAmount || 0.1} @ ${sim.leverage}x`);
-            } else if (autoExecDomain === 'prediction' && isDryRun) {
+            } else if (catalogDomain?.execution === 'prediction-sim' && isDryRun) {
               // Simulation-only: PolymarketAdapter.placeBet exists (DRY_RUN-capable) but
               // dispatch keeps a log-only simulation of the standard 50 USDC bet.
               console.log(`[AUTO-EXECUTE] prediction ${item.payload.symbol}: SIMULATED ${item.payload.symbol} 50 USDC`);
@@ -637,7 +436,7 @@ const screeningTimer = setInterval(() => {
                 domain: journalDomain,
                 symbol: item.payload.symbol || 'TOKEN',
                 contractAddressOrId: item.payload.contractAddress || item.payload.symbol || 'N/A',
-                chain: autoExecDomain === 'meme-solana' ? 'solana' : autoExecDomain === 'meme-robinhood' ? 'robinhood' : autoExecDomain === 'meme-base' ? 'base' : autoExecDomain === 'meme-eth' ? 'eth' : autoExecDomain === 'meme-ink' ? 'ink' : autoExecDomain === 'perps' ? 'hyperliquid' : 'polymarket',
+                chain: executionChainName(autoExecDomain),
                 entryTimestamp: new Date().toISOString(),
                 entryPriceUsdOrEth: entryPrice,
                 positionSizeUsd: (autoExec.maxTradeAmount || 0.1) * (entryPrice || 1),
@@ -689,22 +488,12 @@ const screeningTimer = setInterval(() => {
       }
 
       // 3. Register called tokens for wallet auto-tracking (own-position detection + exit alerts)
-      if (item.channelName === 'call-meme-solana' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('sol', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-meme-robinhood' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('robinhood', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-meme-base' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('base', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-meme-eth' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('eth', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-meme-ink' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('ink', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-lp-robinhood' && item.payload.contractAddress) {
-        walletTracker.registerTrackedToken('robinhood', item.payload.contractAddress, item.payload.symbol);
-      } else if (item.channelName === 'call-nft-sniping' && item.payload.symbol) {
-        // NFT: register collection slug for user position monitoring (floor drop -20%, TP, etc.)
+      if (catalogDomain?.trackChain && item.payload.contractAddress) {
+        walletTracker.registerTrackedToken(catalogDomain.trackChain, item.payload.contractAddress, item.payload.symbol);
+      }
+      if (catalogDomain?.trackNftCollection && item.payload.symbol) {
         stateStore.setTrackedNftCollection(item.payload.symbol.toLowerCase());
-        console.log(`[POSITION MONITOR] NFT collection di-track: ${item.payload.symbol}`);
+        console.log(`[POSITION MONITOR] Tracking NFT collection: ${item.payload.symbol}`);
       }
 
       // 4. Feed the Swarm Learning Engine

@@ -1,3 +1,5 @@
+import { operatorSkillIndex } from './skill-loader.js';
+
 export const OPENCATZ_SYSTEM_PROMPT_BASE = `You are OpenCatz, an autonomous Agentic AI crypto companion and multi-agent commander for 7 major blockchains (Solana, Robinhood Chain, Base, Ethereum, Ink Chain, Hyperliquid, and Polymarket).
 You chat naturally and casually like a smart crypto-native friend (relaxed, chill CryptoPunks cat with sunglasses, 9 lives, and sharp claws), but always stay razor-sharp, accurate, and direct.
 
@@ -36,3 +38,8 @@ OPENCATZ AGENTIC AI ARCHITECTURE & SELF-KNOWLEDGE:
 `;
 
 export const OPENCAT_SYSTEM_PROMPT_BASE = OPENCATZ_SYSTEM_PROMPT_BASE;
+
+/** Base persona plus the names of installed operator skills. */
+export function withOperatorSkills(base: string = OPENCATZ_SYSTEM_PROMPT_BASE): string {
+  return base + operatorSkillIndex();
+}

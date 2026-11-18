@@ -52,6 +52,17 @@ npm run onboard
 - `docs/topic-name` — Documentation improvements
 - `refactor/area-name` — Code restructuring or performance optimization
 
+### Add a scout or a chain
+
+The catalog in `src/orchestrator/agent-registry.ts` is the only list of channels. Discord bootstrap, Telegram topics, `/screening`, and the five-minute loop read it.
+
+1. Add one row to `AGENT_DOMAINS` (`channel`, `callDomain`, `discordLane`, `execution`, `enforceKeyGuard`).
+2. Implement a class that satisfies `ScreeningAgent`.
+3. Register that instance in `src/app/create-scouts.ts` (`passes` and `factories`).
+4. Keep the call-card `domain` equal to the catalog `callDomain`.
+
+Do not copy the channel name into `src/index.ts`, the Discord handler, or the Telegram topic list. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ### Code Quality & Standards
 1. **Strict TypeScript:** Maintain strict typing. Define explicit interfaces for signals, events, and API payloads.
 2. **Fail-Closed Security:** External API failures must resolve gracefully to `null` or `[]` — an API timeout must never crash background processes or falsely trigger trading signals.

@@ -15,6 +15,7 @@ import {
   ButtonStyle,
 } from 'discord.js';
 import { OpenCatzHub } from '../../orchestrator/hub.js';
+import { AGENT_DOMAINS } from '../../orchestrator/agent-registry.js';
 import { isDryRun as isDryRunMode } from '../../config/config.js';
 import { globalPriceFeedService } from '../../services/price-feed-service.js';
 import { PriceAlertService } from '../../services/price-alert-service.js';
@@ -218,25 +219,12 @@ export async function handleChatInput(
     const explicitAgent = interaction.options.getString('agent');
     const channelName = (interaction.channel as any)?.name?.toLowerCase() || '';
 
-    // Channel to Agent mapping
-    const channelDomainMap: Record<string, { agent: string; name: string }> = {
-      'call-meme-solana': { agent: 'meme-solana', name: 'Solana Meme Agent' },
-      'call-meme-robinhood': { agent: 'meme-robinhood', name: 'Robinhood Chain Meme Agent' },
-      'call-meme-base': { agent: 'meme-base', name: 'Base L2 Meme Agent' },
-      'call-meme-eth': { agent: 'meme-eth', name: 'Ethereum Meme Agent' },
-      'call-meme-ink': { agent: 'meme-ink', name: 'Ink Chain Meme Agent' },
-      'call-lp-solana': { agent: 'lp-solana', name: 'Solana LP Velocity Agent' },
-      'call-lp-robinhood': { agent: 'lp-robinhood', name: 'Robinhood LP Velocity Agent' },
-      'call-nft-eth': { agent: 'nft-eth', name: '💎 Ethereum NFT Sniper' },
-      'call-nft-base': { agent: 'nft-base', name: '🔵 Base L2 NFT Sniper' },
-      'call-nft-ink': { agent: 'nft-ink', name: '🐙 Ink Chain NFT Radar' },
-      'call-nft-robinhood': { agent: 'nft-robinhood', name: '👑 Robinhood NFT Sniper' },
-      'call-nft-hyperevm': { agent: 'nft-hyperevm', name: '⚡ HyperEVM L1 NFT Radar' },
-      'call-nft-sniping': { agent: 'nft-eth', name: '💎 Ethereum NFT Sniper' }, // legacy alias
-      'call-whale-tracking': { agent: 'perps', name: 'Whale Tracking Agent' },
-      'call-prediction-markets': { agent: 'prediction', name: 'Polymarket Prediction Agent' },
-      'call-ct-alpha': { agent: 'ct-alpha', name: 'Smart CT & AI Alpha Agent' },
-    };
+    const channelDomainMap: Record<string, { agent: string; name: string }> = {};
+    for (const domain of AGENT_DOMAINS) {
+      const entry = { agent: domain.id, name: domain.screeningLabel };
+      channelDomainMap[domain.channel] = entry;
+      for (const legacy of domain.legacyChannels ?? []) channelDomainMap[legacy] = entry;
+    }
 
     let targetAgent = explicitAgent;
 
@@ -251,11 +239,11 @@ export async function handleChatInput(
           // Fall through — handled by the shared status block below
         } else if (subcommand === 'start') {
           Object.values(channelDomainMap).forEach(d => hub.toggleChannelScreening(interaction.channelId, d.agent, true));
-          await interaction.editReply('⚡ **Global Master Screening Activated!** All 15 Sub-Agent domains are now active.');
+          await interaction.editReply(`⚡ **Global Master Screening Activated!** All ${AGENT_DOMAINS.length} Sub-Agent domains are now active.`);
           return;
         } else {
           Object.values(channelDomainMap).forEach(d => hub.toggleChannelScreening(interaction.channelId, d.agent, false));
-          await interaction.editReply('⏸️ **Global Master Screening Paused!** All 15 Sub-Agent domains are now paused.');
+          await interaction.editReply(`⏸️ **Global Master Screening Paused!** All ${AGENT_DOMAINS.length} Sub-Agent domains are now paused.`);
           return;
         }
       } else {

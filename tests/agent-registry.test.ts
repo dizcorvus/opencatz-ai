@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getAgentDomain, normalizeDomainKey, AGENT_DOMAINS } from '../src/orchestrator/agent-registry.js';
+import { getAgentDomain, normalizeDomainKey, AGENT_DOMAINS, domainForChannel, surfaceChannels } from '../src/orchestrator/agent-registry.js';
 
 describe('agent registry', () => {
   it('contains all 15 agent domains with dedicated channels', () => {
@@ -54,5 +54,18 @@ describe('agent registry', () => {
     expect(normalizeDomainKey('call-nft-robinhood')).toBe('nft-robinhood');
     expect(normalizeDomainKey('call-nft-hyperevm')).toBe('nft-hyperevm');
     expect(normalizeDomainKey('solana-meme')).toBe('meme-solana');
+  });
+
+  it('publishes one channel list and resolves legacy nft channel names', () => {
+    expect(surfaceChannels()).toHaveLength(AGENT_DOMAINS.length + 2);
+    expect(surfaceChannels()[0]).toBe('opencatz-control-room');
+    expect(new Set(AGENT_DOMAINS.map((d) => d.callDomain)).size).toBeGreaterThan(4);
+    expect(domainForChannel('call-nft-sniping')?.id).toBe('nft-eth');
+    expect(domainForChannel('call-whale-tracking')?.execution).toBe('perps-sim');
+    expect(AGENT_DOMAINS.find((d) => d.id === 'lp-solana')?.enforceKeyGuard).toBe(false);
+    for (const domain of AGENT_DOMAINS) {
+      expect(domain.channelTopic.length).toBeGreaterThan(12);
+      expect(domain.screeningLabel.length).toBeGreaterThan(3);
+    }
   });
 });

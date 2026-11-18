@@ -1,4 +1,5 @@
 import { OpenCatzHub } from '../orchestrator/hub.js';
+import { domainForChannel, surfaceChannels } from '../orchestrator/agent-registry.js';
 import { isDryRun as isDryRunMode } from '../config/config.js';
 import { WalletService, globalWalletService } from '../services/wallet-service.js';
 import { AIService } from '../services/ai-service.js';
@@ -104,25 +105,7 @@ export class TelegramService {
     if (!this.isEnabled()) return {};
 
     console.log('[TELEGRAM BOOTSTRAP] Auto-provisioning OpenCatz Sub-Channels (Forum Topics) in Telegram Group...');
-    const topicNames = [
-      'opencatz-control-room',
-      'audit-on-demand',
-      'call-meme-solana',
-      'call-meme-robinhood',
-      'call-meme-base',
-      'call-meme-eth',
-      'call-meme-ink',
-      'call-lp-solana',
-      'call-lp-robinhood',
-      'call-nft-eth',
-      'call-nft-base',
-      'call-nft-ink',
-      'call-nft-robinhood',
-      'call-nft-hyperevm',
-      'call-whale-tracking',
-      'call-prediction-markets',
-      'call-ct-alpha',
-    ];
+    const topicNames = surfaceChannels();
 
     const results: Record<string, number | null> = {};
     for (const name of topicNames) {
@@ -204,18 +187,9 @@ export class TelegramService {
 
     // Provide default explorer/chart link if not explicitly given and CA is real
     let chartUrl = dexUrl;
-    if (!chartUrl && ca && ca !== 'N/A') {
-      if (topicName === 'call-meme-solana') {
-        chartUrl = `https://dexscreener.com/solana/${ca}`;
-      } else if (topicName === 'call-meme-base') {
-        chartUrl = `https://dexscreener.com/base/${ca}`;
-      } else if (topicName === 'call-meme-eth') {
-        chartUrl = `https://dexscreener.com/ethereum/${ca}`;
-      } else if (topicName === 'call-meme-ink') {
-        chartUrl = `https://dexscreener.com/ink/${ca}`;
-      } else if (topicName === 'call-meme-robinhood') {
-        chartUrl = `https://dexscreener.com/robinhood/${ca}`;
-      }
+    if (!chartUrl && ca && ca !== 'N/A' && topicName) {
+      const dexChain = domainForChannel(topicName)?.dexChain;
+      if (dexChain) chartUrl = `https://dexscreener.com/${dexChain}/${ca}`;
     }
 
     const message = `🚨 *OPENCATZ CALL: ${safeTitle} ($${safeSymbol})*
@@ -414,7 +388,7 @@ Use buttons below to toggle agents, view wallet status, or execute withdrawals:`
         }
       } else if (!text.startsWith('/') && aiService) {
         try {
-          const { OPENCATZ_SYSTEM_PROMPT_BASE } = await import('../services/opencatz-system-prompt.js');
+          const { withOperatorSkills } = await import('../services/opencatz-system-prompt.js');
           const { ToolRegistry } = await import('../orchestrator/tool-registry.js');
           const { runAgent } = await import('../orchestrator/agent-runner.js');
           const { SessionMemoryService } = await import('../services/session-memory.js');
@@ -428,7 +402,7 @@ Use buttons below to toggle agents, view wallet status, or execute withdrawals:`
             ? `Active Sub-Agents right now: ${activeDomains.join(', ')}`
             : 'Active Sub-Agents right now: NONE (all paused)';
           const memoryContext = new SessionMemoryService().buildMemoryContextLine();
-          const systemPrompt = OPENCATZ_SYSTEM_PROMPT_BASE + `\n\nCurrent Operating Parameters:\n${activeAgentsLine}${memoryContext}`;
+          const systemPrompt = withOperatorSkills() + `\n\nCurrent Operating Parameters:\n${activeAgentsLine}${memoryContext}`;
 
           const agentResult = await runAgent(
             { aiService, toolRegistry, systemPrompt },

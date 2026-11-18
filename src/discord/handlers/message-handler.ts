@@ -360,7 +360,7 @@ export async function handleControlRoomMessage(
   const autoExecuteEnabled = process.env.AUTO_EXECUTE_ENABLED === 'true';
 
   // Shared OpenCatz system prompt (persona + architecture) + live operating params
-  const { OPENCATZ_SYSTEM_PROMPT_BASE } = await import('../../services/opencatz-system-prompt.js');
+  const { withOperatorSkills } = await import('../../services/opencatz-system-prompt.js');
   const { getAgentDomain } = await import('../../orchestrator/agent-registry.js');
   const { SessionMemoryService } = await import('../../services/session-memory.js');
   const memoryContext = new SessionMemoryService().buildMemoryContextLine();
@@ -369,7 +369,7 @@ export async function handleControlRoomMessage(
     ? `- Active Sub-Agents: ${activeDomains.map((d) => getAgentDomain(d)?.displayName ?? d).join(', ')}`
     : '- Active Sub-Agents: NONE (all screening agents paused)';
   const risk = hub.getRiskManager().getRiskState();
-  const systemPrompt = OPENCATZ_SYSTEM_PROMPT_BASE + `
+  const systemPrompt = withOperatorSkills() + `
 Current Operating Parameters:
 - Execution Mode: ${autoExecuteEnabled ? 'AUTO_EXECUTE (bot may execute)' : 'MANUAL EXECUTION — bot is SCREENER/CALLER ONLY, all execution is done by the user via the link provided on the call card'}
 ${activeAgentsLine}

@@ -1,4 +1,5 @@
 import { Guild, ChannelType, CategoryChannel } from 'discord.js';
+import { AGENT_DOMAINS, type DiscordLane } from '../../orchestrator/agent-registry.js';
 
 export interface ChannelSetupResult {
   controlRoomId: string;
@@ -86,120 +87,41 @@ export async function bootstrapDiscordChannels(guild: Guild): Promise<ChannelSet
     ['audit-on-demand']
   );
 
-  // Category 2: Meme Coin Calls
-  const memeSolanaId = await getOrCreateChannel(
-    catMeme.id,
-    'call-meme-solana',
-    '🚀 High-Confidence Solana DEX Signal Calls (Pump.fun, Raydium, Meteora)'
-  );
-
-  const memeRobinhoodId = await getOrCreateChannel(
-    catMeme.id,
-    'call-meme-robinhood',
-    '🌸 High-Confidence Robinhood Chain Meme Signal Calls (GMGN + GoPlus)'
-  );
-
-  const memeBaseId = await getOrCreateChannel(
-    catMeme.id,
-    'call-meme-base',
-    '🔵 High-Confidence Base L2 Meme Signal Calls (GMGN + GoPlus Security)'
-  );
-
-  const memeEthId = await getOrCreateChannel(
-    catMeme.id,
-    'call-meme-eth',
-    '💎 High-Confidence Ethereum Mainnet Meme Signal Calls (Uniswap + GoPlus)'
-  );
-
-  const memeInkId = await getOrCreateChannel(
-    catMeme.id,
-    'call-meme-ink',
-    '🐙 High-Confidence Ink Chain (Kraken L2) Meme Signal Calls (DexScreener + GoPlus)'
-  );
-
-  // Category 3: Liquidity & Yield
-  const lpSolanaId = await getOrCreateChannel(
-    catLp.id,
-    'call-lp-solana',
-    '🌊 High-Yield Solana Concentrated Liquidity Calls (Meteora DLMM)'
-  );
-
-  const lpRobinhoodId = await getOrCreateChannel(
-    catLp.id,
-    'call-lp-robinhood',
-    '🌊 High-Yield Robinhood Chain Concentrated Liquidity Calls (Uniswap V3)'
-  );
-
-  // Category 4: NFT Sniping & Radar (OpenSea Multichain EVM)
-  const nftEthId = await getOrCreateChannel(
-    catNft.id,
-    'call-nft-eth',
-    '💎 Ethereum Bluechip NFT Floor Surges & Whale Sweeping Alerts (OpenSea)',
-    ['call-nft-sniping']
-  );
-
-  const nftBaseId = await getOrCreateChannel(
-    catNft.id,
-    'call-nft-base',
-    '🔵 Base L2 Creator Drops, Trending Mints, & Zora/OpenSea NFT Signals'
-  );
-
-  const nftInkId = await getOrCreateChannel(
-    catNft.id,
-    'call-nft-ink',
-    '🐙 Ink Chain (Kraken L2) NFT Radar & Trending Mints (OpenSea)'
-  );
-
-  const nftRobinhoodId = await getOrCreateChannel(
-    catNft.id,
-    'call-nft-robinhood',
-    '👑 Robinhood Chain NFT Momentum & Floor Radar (OpenSea)'
-  );
-
-  const nftHyperEVMId = await getOrCreateChannel(
-    catNft.id,
-    'call-nft-hyperevm',
-    '⚡ Hyperliquid HyperEVM L1 Native NFT Collections & Floor Radar (OpenSea)'
-  );
-
-  // Category 5: Oracles & Derivatives
-  const perpsId = await getOrCreateChannel(
-    catOracles.id,
-    'call-whale-tracking',
-    '🐋 Smart Trader & Whale Positioning Tracking (Hyperliquid: BTC, ETH, SOL)'
-  );
-
-  const predictionId = await getOrCreateChannel(
-    catOracles.id,
-    'call-prediction-markets',
-    '🎯 Polymarket Prediction Market Arbitrage, Odds Mispricing, & Whale Bet Signals'
-  );
-
-  const ctAlphaId = await getOrCreateChannel(
-    catOracles.id,
-    'call-ct-alpha',
-    '☀️ Smart Crypto Twitter (CT) & AI Alpha - Airdrop threads, AI Agent launches, & Smart Money Calls'
-  );
+  const laneParent: Record<DiscordLane, string> = {
+    meme: catMeme.id,
+    lp: catLp.id,
+    nft: catNft.id,
+    oracle: catOracles.id,
+  };
+  const scoutChannelIds: Partial<Record<string, string>> = {};
+  for (const domain of AGENT_DOMAINS) {
+    scoutChannelIds[domain.id] = await getOrCreateChannel(
+      laneParent[domain.discordLane],
+      domain.channel,
+      domain.channelTopic,
+      domain.legacyChannels
+    );
+  }
 
   console.log('[DISCORD BOOTSTRAP] All OpenCatz 5 categories & 17 channels are ready!');
 
   return {
     controlRoomId,
     auditOnDemandId,
-    memeSolanaId,
-    memeRobinhoodId,
-    memeBaseId,
-    memeEthId,
-    memeInkId,
-    lpSolanaId,
-    lpRobinhoodId,
-    nftEthId,
-    nftBaseId,
-    nftInkId,
-    nftRobinhoodId,
-    nftHyperEVMId,
-    perpsId,
-    predictionId,
-    ctAlphaId,
+    memeSolanaId: scoutChannelIds['meme-solana'] || '',
+    memeRobinhoodId: scoutChannelIds['meme-robinhood'] || '',
+    memeBaseId: scoutChannelIds['meme-base'] || '',
+    memeEthId: scoutChannelIds['meme-eth'] || '',
+    memeInkId: scoutChannelIds['meme-ink'] || '',
+    lpSolanaId: scoutChannelIds['lp-solana'] || '',
+    lpRobinhoodId: scoutChannelIds['lp-robinhood'] || '',
+    nftEthId: scoutChannelIds['nft-eth'] || '',
+    nftBaseId: scoutChannelIds['nft-base'] || '',
+    nftInkId: scoutChannelIds['nft-ink'] || '',
+    nftRobinhoodId: scoutChannelIds['nft-robinhood'] || '',
+    nftHyperEVMId: scoutChannelIds['nft-hyperevm'] || '',
+    perpsId: scoutChannelIds['perps'] || '',
+    predictionId: scoutChannelIds['prediction'] || '',
+    ctAlphaId: scoutChannelIds['ct-alpha'] || '',
   };
 }

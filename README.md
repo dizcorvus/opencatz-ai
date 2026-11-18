@@ -21,14 +21,14 @@ Solana • Robinhood #4663 • Base • Ethereum • Ink • Hyperliquid • Pol
   <a href="https://x.com/pxidentities"><img src="https://img.shields.io/badge/X-%40pxidentities-black.svg?style=flat-square&logo=x&logoColor=white" alt="X (Twitter)"></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-%3E%3D22.12-green.svg?style=flat-square&logo=node.js&logoColor=white" alt="Node Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square" alt="License: MIT"></a>
-  <a href="https://vitest.dev/"><img src="https://img.shields.io/badge/Tests-44%20Passed%20(368%20tests)-brightgreen.svg?style=flat-square" alt="Tests"></a>
+  <a href="https://vitest.dev/"><img src="https://img.shields.io/badge/Tests-46%20Passed%20(378%20tests)-brightgreen.svg?style=flat-square" alt="Tests"></a>
 </p>
 
 **OpenCatz AI** is an open-source autonomous **Agentic AI Crypto Intelligence System & On-Chain Ecosystem** on **Robinhood Chain (Chain ID: 4663)**. It combines a squad of **15 Specialist AI Scouts** across **7 major blockchains** with an on-chain **Dual-Sided Deflationary Vault & NFT Liquidity Peg**.
 
 Candidate signals pass through a **Collaborative Consensus Protocol** requiring a **≥ 80% Confidence Score** before delivering alerts, trade audits, and execution via Discord, Terminal TUI, or Telegram.
 
-[Website](https://opencatz.xyz) · [Robinhood Portal](https://opencatz.xyz/robinhood-chain) · [Ecosystem Whitepaper](docs/OPENCATZ_ECOSYSTEM_WHITEPAPER.md) · [Discord Community](https://discord.gg/5HMy95ZHuY) · [Twitter (@pxidentities)](https://x.com/pxidentities/)
+[Website](https://opencatz.xyz) · [Robinhood Portal](https://opencatz.xyz/robinhood-chain) · [Architecture](docs/ARCHITECTURE.md) · [Discord Community](https://discord.gg/5HMy95ZHuY) · [Twitter (@pxidentities)](https://x.com/pxidentities/)
 
 ---
 
@@ -180,7 +180,7 @@ OpenCatz can run **100% standalone without Discord**, broadcasting all multi-cha
 | `opencatz deploy` | `pm2` | 🌐 Build & deploy 24/7 background daemon process via PM2 |
 | `opencatz doctor` | `check` | 🩺 Check API key pools, RPC network latencies, & diagnostics |
 | `opencatz update` | - | 🔄 Pull latest updates from Git, rebuild, & hot-restart daemon |
-| `opencatz test` | - | 🧪 Run full automated test suite (Vitest, 43 test suites) |
+| `opencatz test` | - | 🧪 Run full automated test suite (Vitest, 46 test files) |
 | `opencatz build` | - | ⚙️ Compile strict TypeScript codebase to production `/dist` |
 | `opencatz uninstall`| `purge`, `clean` | 🧹 Cleanly stop PM2 daemon, clear build artifacts, & reset DB |
 
@@ -256,8 +256,8 @@ npm test
 ```
 
 ```
- Test Files  44 passed (44)
-      Tests  368 passed (368)
+ Test Files  46 passed (46)
+      Tests  378 passed (378)
    Duration  ~11s
 ```
 

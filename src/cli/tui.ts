@@ -203,7 +203,7 @@ export async function launchTUI(): Promise<void> {
           const chatMsg = await prompt(`  ${C.pink}${C.bold}You: ${C.reset}`);
           if (chatMsg.toLowerCase() === 'exit') break;
           try {
-            const { OPENCATZ_SYSTEM_PROMPT_BASE } = await import('../services/opencatz-system-prompt.js');
+            const { withOperatorSkills } = await import('../services/opencatz-system-prompt.js');
             const { ToolRegistry } = await import('../orchestrator/tool-registry.js');
             const { runAgent } = await import('../orchestrator/agent-runner.js');
             const { SessionMemoryService } = await import('../services/session-memory.js');
@@ -217,7 +217,7 @@ export async function launchTUI(): Promise<void> {
               : 'Active Sub-Agents right now: NONE (all paused)';
             const risk = hub.getRiskManager().getRiskState();
             const memoryContext = new SessionMemoryService().buildMemoryContextLine();
-            const systemPrompt = OPENCATZ_SYSTEM_PROMPT_BASE + `
+            const systemPrompt = withOperatorSkills() + `
 Current Operating Parameters:
 - ${activeAgentsLine}
 - Execution Mode: MANUAL EXECUTION — bot is screener/caller only, execution done by the user via the call-card link.

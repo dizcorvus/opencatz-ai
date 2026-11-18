@@ -5,6 +5,7 @@
  */
 import { Interaction } from 'discord.js';
 import { OpenCatzHub } from '../../orchestrator/hub.js';
+import { isKnownOperatorChannel } from '../../orchestrator/agent-registry.js';
 import { AIService } from '../../services/ai-service.js';
 import {
   priceAlertService,
@@ -36,35 +37,7 @@ export function isOpenCatzChannel(interaction: Interaction): boolean {
   // 1. Belongs to Category containing OpenCatz
   if (parentName.includes('opencatz') || parentName.includes('opencat')) return true;
 
-  // 2. Standard OpenCatz multichain channel names
-  const KNOWN_CHANNELS = [
-    'opencatz-control-room',
-    'opencat-control-room',
-    'opencatz-audit',
-    'opencat-audit',
-    'audit-on-demand',
-    'call-meme-solana',
-    'call-meme-robinhood',
-    'call-meme-base',
-    'call-meme-eth',
-    'call-meme-ink',
-    'call-lp-solana',
-    'call-lp-robinhood',
-    'call-nft-eth',
-    'call-nft-base',
-    'call-nft-ink',
-    'call-nft-robinhood',
-    'call-nft-hyperevm',
-    'call-whale-tracking',
-    'call-prediction-markets',
-    'call-ct-alpha',
-    'opencatz-logs',
-    'opencat-logs',
-    'opencatz-journal',
-    'opencat-journal',
-  ];
-
-  if (KNOWN_CHANNELS.includes(channelName)) return true;
+  if (isKnownOperatorChannel(channelName)) return true;
 
   // 3. Custom created channel prefixes
   if (channelName.startsWith('opencatz-') || channelName.startsWith('opencat-') || channelName.startsWith('call-') || channelName.startsWith('audit-')) return true;

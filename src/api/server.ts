@@ -3,7 +3,7 @@ import { OpenCatzHub } from '../orchestrator/hub.js';
 import { globalHealthWatcher } from '../services/health-watcher.js';
 import { globalMarketRegimeFilter } from '../services/market-regime.js';
 import { globalRiskEngineV2 } from '../orchestrator/risk-engine-v2.js';
-import { tradeJournalService } from '../discord/handlers/command-handlers.js';
+import { TradeJournalService } from '../services/trade-journal-service.js';
 import { globalStateStore } from '../services/state-store.js';
 import { getExecutionMode } from '../config/config.js';
 import { AGENT_DOMAINS } from '../orchestrator/agent-registry.js';
@@ -141,8 +141,10 @@ export class OpenCatzRESTServer {
 
         // 4. GET /api/executions (Trade Journal audit trail & analytics summary)
         if (req.method === 'GET' && (pathname === '/api/executions' || pathname === '/api/journal' || pathname === '/api/analytics')) {
-          const summary = tradeJournalService.getSummaryStats();
-          const allEntries = tradeJournalService.listTrades();
+          const journal = new TradeJournalService();
+          journal.attachStateStore(globalStateStore, { silent: true });
+          const summary = journal.getSummaryStats();
+          const allEntries = journal.listTrades();
 
           res.statusCode = 200;
           res.end(

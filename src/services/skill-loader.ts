@@ -78,3 +78,19 @@ export class SkillLoader {
     return { name, description, body };
   }
 }
+
+let cachedSkills: LoadedSkill[] | null = null;
+
+/** Load operator skills once per process. Full markdown stays on disk. */
+export function operatorSkills(): LoadedSkill[] {
+  if (!cachedSkills) cachedSkills = new SkillLoader().loadAllSkills();
+  return cachedSkills;
+}
+
+/** Short index for the system prompt. Descriptions only, so chat stays cheap. */
+export function operatorSkillIndex(): string {
+  const skills = operatorSkills();
+  if (skills.length === 0) return '';
+  const lines = skills.map((skill) => `- ${skill.name}: ${skill.description}`).join('\n');
+  return `\n\nOperator skill index (full procedures live in .agents/skills):\n${lines}\n`;
+}

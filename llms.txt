@@ -43,7 +43,7 @@
 - `opencatz terminal` (or `opencatz tui`): Standalone Terminal TUI Command Center
 - `opencatz run` (or `opencatz dev`): Development mode (tsx watch)
 - `opencatz deploy` (or `opencatz pm2`): 24/7 background process daemon
-- `opencatz test`: Vitest automated test suite (44 test files, 368 tests)
+- `opencatz test`: Vitest automated test suite (46 test files, 378 tests)
 - `opencatz doctor`: Health check, API key pool audit & RPC connectivity
 - `opencatz update`: Automated Git pull, rebuild, and PM2 hot restart
 

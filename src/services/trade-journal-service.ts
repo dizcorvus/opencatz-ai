@@ -43,7 +43,7 @@ export class TradeJournalService {
   /**
    * Attach persistent StateStore. Loads existing journal entries from disk.
    */
-  public attachStateStore(store: StateStore): void {
+  public attachStateStore(store: StateStore, options?: { silent?: boolean }): void {
     this.stateStore = store;
 
     const persisted = store.getAllJournalEntries();
@@ -52,7 +52,9 @@ export class TradeJournalService {
       for (const entry of persisted) {
         this.entries.set(entry.id, entry);
       }
-      console.log(`[TRADE JOURNAL] Restored ${persisted.length} journal entries from persistent state.`);
+      if (!options?.silent) {
+        console.log(`[TRADE JOURNAL] Restored ${persisted.length} journal entries from persistent state.`);
+      }
     }
   }
 
